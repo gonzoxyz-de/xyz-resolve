@@ -2,6 +2,8 @@
 # Braucht unter Settings > Secrets and variables > Actions das Geheimnis DISCORD_WEBHOOK.
 name: Downloads melden
 on:
+  release:
+    types: [published]
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
@@ -14,6 +16,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Zählen und melden
         shell: pwsh
         env:
