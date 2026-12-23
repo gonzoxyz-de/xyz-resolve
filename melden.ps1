@@ -1,0 +1,45 @@
+﻿# Vergleicht die Downloadzahlen aller Veröffentlichungen mit dem letzten Stand (stand.json) und schreibt neue auf Discord.
+# GitHub zählt nur, wie oft eine Datei geladen wurde. Wer das war, ist nicht bekannt.
+param([Parameter(Mandatory)][string]$Repo, [string]$Api = 'https://api.github.com', [string]$State = 'stand.json')
+$ErrorActionPreference = 'Stop'
+if (-not $env:DISCORD_WEBHOOK) { throw 'Das Geheimnis DISCORD_WEBHOOK fehlt.' }
+
+$headers = @{ 'User-Agent' = 'XYZ-Resolve'; Accept = 'application/vnd.github+json' }
+if ($env:GH_TOKEN) { $headers.Authorization = "Bearer $env:GH_TOKEN" }
+$now = @{}
+for ($page = 1; ; $page++) {
+    $releases = @(Invoke-RestMethod "$Api/repos/$Repo/releases?per_page=100&page=$page" -Headers $headers | ForEach-Object { $_ })
+    foreach ($release in $releases) {
+        foreach ($file in $release.assets) { $now["$($release.tag_name)/$($file.name)"] = [long]$file.download_count }
+    }
+    if ($releases.Count -lt 100) { break }
+}
+
+$first = -not (Test-Path $State)
+$before = @{}
+if (-not $first) { (Get-Content $State -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $before[$_.Name] = [long]$_.Value } }
+
+$downloads = 0; $total = 0; $updates = @{}
+foreach ($key in $now.Keys) {
+    $tag, $name = $key -split '/', 2
+    $new = [Math]::Max(0, $now[$key] - [long]$before[$key])
+    if ($name -match '^Update-') { if ($new) { $updates[$tag] += $new } }
+    elseif ($name -ne 'update.txt') { $downloads += $new; $total += $now[$key] }
+}
+$lines = @()
+if ($first) {
+    $lines += "Die Download-Meldungen für XYZ Resolve sind eingerichtet. Bisher: $total Downloads."
+} else {
+    if ($downloads) { $lines += "XYZ Resolve wurde $(if ($downloads -eq 1) { 'einmal' } else { "$downloads-mal" }) heruntergeladen. Insgesamt: $total" }
+    foreach ($tag in $updates.Keys | Sort-Object) { $lines += "Update ${tag}: $(if ($updates[$tag] -eq 1) { '1 PC hat' } else { "$($updates[$tag]) PCs haben" }) es geladen." }
+}
+if ($lines) {
+    $body = @{ content = $lines -join "`n"; allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Depth 4
+    # Schlägt das fehl, bleibt der alte Stand stehen und die Meldung kommt beim nächsten Mal.
+    Invoke-RestMethod $env:DISCORD_WEBHOOK -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UserAgent 'XYZ-Resolve' | Out-Null
+}
+$sorted = [ordered]@{}
+foreach ($key in $now.Keys | Sort-Object) { $sorted[$key] = $now[$key] }
+$json = $sorted | ConvertTo-Json
+if ($first -or $lines -or $now.Count -ne $before.Count) { [IO.File]::WriteAllText((Join-Path (Get-Location) $State), $json + "`n") }
+Write-Host $(if ($lines) { $lines } else { 'Nichts Neues' })
