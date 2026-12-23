@@ -30,24 +30,29 @@ foreach ($key in $now.Keys) {
     if ($name -match '^Update-') { if ($new) { $updates[$tag] += $new } }
     elseif ($name -ne 'update.txt') { $downloads += $new; $total += $now[$key] }
 }
-$lines = @()
-foreach ($release in $published | Where-Object { -not $before.ContainsKey("$($_.tag_name)/") } | Sort-Object published_at | Select-Object -Last 1) {
-    $title = if ($release.name) { $release.name } else { "XYZ Resolve $($release.tag_name)" }
-    $notes = "$($release.body)".Trim()
-    if ($notes.Length -gt 1200) { $notes = $notes.Substring(0, 1200) + " ..." }
-    $lines += "**$title ist da!**"
-    if ($notes) { $lines += $notes }
-    $lines += "Download: <$($release.html_url)>"
-    $lines += "Wer XYZ Resolve ab Version 2.5.0 hat, bekommt das Update automatisch."
-}
-if ($first) {
+$lines = @(); $mention = @()
+$news = $published | Where-Object { -not $before.ContainsKey("$($_.tag_name)/") } | Sort-Object published_at | Select-Object -Last 1
+if ($news) {
+    # Eine neue Version bekommt eine eigene Nachricht mit @everyone. Die Downloads folgen beim nächsten Lauf.
+    $title = if ($news.name) { $news.name } else { "XYZ Resolve $($news.tag_name)" }
+    $notes = (("$($news.body)" -replace "`r", '') -split "`n" | Where-Object { $_ -notmatch '^Zum Ausprobieren' }) -join "`n"
+    $notes = $notes.Trim() -replace '@', ''
+    if ($notes.Length -gt 1200) { $notes = $notes.Substring(0, 1200) + ' ...' }
+    $file = $news.assets | Where-Object name -eq 'XYZ.Resolve.Test.exe' | Select-Object -First 1
+    $link = if ($file) { "## [Testversion herunterladen](<$($file.browser_download_url)>)" } else { "## [Zum Download](<$($news.html_url)>)" }
+    $lines = @("# $title ist da", '', $notes, '', $link, '-# Zum Testen brauchst du einen Key. Ab Version 2.5.0 kommt das Update von selbst.', '', '@everyone')
+    $mention = @('everyone')
+    $old = @{}; foreach ($key in $before.Keys) { $old[$key] = $before[$key] }
+    foreach ($release in $published) { $old["$($release.tag_name)/"] = 1 }
+    $now = $old
+} elseif ($first) {
     $lines += "Die Download-Meldungen für XYZ Resolve sind eingerichtet. Bisher: $total Downloads."
 } else {
     if ($downloads) { $lines += "XYZ Resolve wurde $(if ($downloads -eq 1) { 'einmal' } else { "$downloads-mal" }) heruntergeladen. Insgesamt: $total" }
     foreach ($tag in $updates.Keys | Sort-Object) { $lines += "Update ${tag}: $(if ($updates[$tag] -eq 1) { '1 PC hat' } else { "$($updates[$tag]) PCs haben" }) es geladen." }
 }
 if ($lines) {
-    $body = @{ content = $lines -join "`n"; allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Depth 4
+    $body = @{ content = $lines -join "`n"; allowed_mentions = @{ parse = $mention } } | ConvertTo-Json -Depth 4
     # Schlägt das fehl, bleibt der alte Stand stehen und die Meldung kommt beim nächsten Mal.
     Invoke-RestMethod $env:DISCORD_WEBHOOK -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UserAgent 'XYZ-Resolve' | Out-Null
 }
