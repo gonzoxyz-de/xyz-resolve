@@ -1,4 +1,5 @@
-﻿# Vergleicht die Downloadzahlen aller Veröffentlichungen mit dem letzten Stand (stand.json) und schreibt neue auf Discord.
+﻿# Kündigt neue Versionen auf Discord an und meldet neue Downloads. Verglichen wird mit dem letzten Stand (stand.json).
+# "v2.5.0/" steht darin für eine angekündigte Version, "v2.5.0/Datei" für deren Downloads.
 # GitHub zählt nur, wie oft eine Datei geladen wurde. Wer das war, ist nicht bekannt.
 param([Parameter(Mandatory)][string]$Repo, [string]$Api = 'https://api.github.com', [string]$State = 'stand.json')
 $ErrorActionPreference = 'Stop'
@@ -6,10 +7,12 @@ if (-not $env:DISCORD_WEBHOOK) { throw 'Das Geheimnis DISCORD_WEBHOOK fehlt.' }
 
 $headers = @{ 'User-Agent' = 'XYZ-Resolve'; Accept = 'application/vnd.github+json' }
 if ($env:GH_TOKEN) { $headers.Authorization = "Bearer $env:GH_TOKEN" }
-$now = @{}
+$now = @{}; $published = @()
 for ($page = 1; ; $page++) {
     $releases = @(Invoke-RestMethod "$Api/repos/$Repo/releases?per_page=100&page=$page" -Headers $headers | ForEach-Object { $_ })
     foreach ($release in $releases) {
+        if ($release.draft -or -not $release.assets) { continue }
+        if (-not $release.prerelease) { $now["$($release.tag_name)/"] = 1; $published += $release }
         foreach ($file in $release.assets) { $now["$($release.tag_name)/$($file.name)"] = [long]$file.download_count }
     }
     if ($releases.Count -lt 100) { break }
@@ -22,11 +25,21 @@ if (-not $first) { (Get-Content $State -Raw | ConvertFrom-Json).PSObject.Propert
 $downloads = 0; $total = 0; $updates = @{}
 foreach ($key in $now.Keys) {
     $tag, $name = $key -split '/', 2
+    if (-not $name) { continue }
     $new = [Math]::Max(0, $now[$key] - [long]$before[$key])
     if ($name -match '^Update-') { if ($new) { $updates[$tag] += $new } }
     elseif ($name -ne 'update.txt') { $downloads += $new; $total += $now[$key] }
 }
 $lines = @()
+foreach ($release in $published | Where-Object { -not $before.ContainsKey("$($_.tag_name)/") } | Sort-Object published_at | Select-Object -Last 1) {
+    $title = if ($release.name) { $release.name } else { "XYZ Resolve $($release.tag_name)" }
+    $notes = "$($release.body)".Trim()
+    if ($notes.Length -gt 1200) { $notes = $notes.Substring(0, 1200) + " ..." }
+    $lines += "**$title ist da!**"
+    if ($notes) { $lines += $notes }
+    $lines += "Download: <$($release.html_url)>"
+    $lines += "Wer XYZ Resolve ab Version 2.5.0 hat, bekommt das Update automatisch."
+}
 if ($first) {
     $lines += "Die Download-Meldungen für XYZ Resolve sind eingerichtet. Bisher: $total Downloads."
 } else {
