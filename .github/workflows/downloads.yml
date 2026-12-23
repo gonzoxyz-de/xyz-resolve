@@ -1,0 +1,29 @@
+# Meldet neue Downloads und Updates auf Discord.
+# Braucht unter Settings > Secrets and variables > Actions das Geheimnis DISCORD_WEBHOOK.
+name: Downloads melden
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: downloads
+jobs:
+  melden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Zählen und melden
+        shell: pwsh
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          GH_TOKEN: ${{ github.token }}
+        run: ./melden.ps1 -Repo "${{ github.repository }}"
+      - name: Stand merken
+        run: |
+          git add stand.json
+          if ! git diff --cached --quiet; then
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Zählerstand"
+            git push
+          fi
