@@ -40,7 +40,7 @@ if ($news) {
     if ($notes.Length -gt 1200) { $notes = $notes.Substring(0, 1200) + ' ...' }
     $file = $news.assets | Where-Object name -eq 'XYZ.Resolve.Test.exe' | Select-Object -First 1
     $link = if ($file) { "## [Testversion herunterladen](<$($file.browser_download_url)>)" } else { "## [Zum Download](<$($news.html_url)>)" }
-    $lines = @("# $title ist da", '', $notes, '', $link, '-# Zum Testen brauchst du einen Key. Ab Version 2.5.0 kommt das Update von selbst.', '', '@everyone')
+    $lines = @("# $title ist da", '', $notes, '', $link, "**GitHub:** <$($news.html_url)>", '-# Zum Testen brauchst du einen Key. Ab Version 2.5.0 kommt das Update von selbst.', '', '@everyone')
     $mention = @('everyone')
     $old = @{}; foreach ($key in $before.Keys) { $old[$key] = $before[$key] }
     foreach ($release in $published) { $old["$($release.tag_name)/"] = 1 }
