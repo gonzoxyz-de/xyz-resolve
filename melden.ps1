@@ -5,11 +5,12 @@ param([Parameter(Mandatory)][string]$Repo, [string]$Api = 'https://api.github.co
 $ErrorActionPreference = 'Stop'
 if (-not $env:DISCORD_WEBHOOK) { throw 'Das Geheimnis DISCORD_WEBHOOK fehlt.' }
 
-# Eigene Ankündigung: Liegt nachricht.md im Repository, schickt ein Start von Hand (workflow_dispatch) genau diesen Text, ohne jemanden anzupingen.
+# Eigene Ankündigung: Liegt nachricht.md im Repository, schickt ein Start von Hand (workflow_dispatch) genau diesen Text. Alle angepingt werden nur, wenn @everyone darin steht.
 if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and (Test-Path 'nachricht.md')) {
     $text = [IO.File]::ReadAllText((Join-Path (Get-Location) 'nachricht.md')).Trim()
     if ($text.Length -gt 2000) { throw 'Die Nachricht ist länger als 2000 Zeichen.' }
-    $body = @{ content = $text; allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Depth 4
+    $ping = @(if ($text.Contains('@everyone')) { 'everyone' })
+    $body = @{ content = $text; allowed_mentions = @{ parse = $ping } } | ConvertTo-Json -Depth 4
     $join = if ($env:DISCORD_WEBHOOK.Contains('?')) { '&' } else { '?' }
     $sent = Invoke-RestMethod ($env:DISCORD_WEBHOOK + $join + 'wait=true') -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UserAgent 'XYZ-Resolve'
     Write-Host "Ankündigung verschickt, Nachricht $($sent.id)"
