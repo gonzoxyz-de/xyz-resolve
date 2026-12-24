@@ -1,9 +1,20 @@
-﻿# Kündigt neue Versionen auf Discord an und meldet neue Downloads. Verglichen wird mit dem letzten Stand (stand.json).
+# Kündigt neue Versionen auf Discord an und meldet neue Downloads. Verglichen wird mit dem letzten Stand (stand.json).
 # "v2.5.0/" steht darin für eine angekündigte Version, "v2.5.0/Datei" für deren Downloads.
 # GitHub zählt nur, wie oft eine Datei geladen wurde. Wer das war, ist nicht bekannt.
 param([Parameter(Mandatory)][string]$Repo, [string]$Api = 'https://api.github.com', [string]$State = 'stand.json')
 $ErrorActionPreference = 'Stop'
 if (-not $env:DISCORD_WEBHOOK) { throw 'Das Geheimnis DISCORD_WEBHOOK fehlt.' }
+
+# Eigene Ankündigung: Liegt nachricht.md im Repository, schickt ein Start von Hand (workflow_dispatch) genau diesen Text, ohne jemanden anzupingen.
+if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and (Test-Path 'nachricht.md')) {
+    $text = [IO.File]::ReadAllText((Join-Path (Get-Location) 'nachricht.md')).Trim()
+    if ($text.Length -gt 2000) { throw 'Die Nachricht ist länger als 2000 Zeichen.' }
+    $body = @{ content = $text; allowed_mentions = @{ parse = @() } } | ConvertTo-Json -Depth 4
+    $join = if ($env:DISCORD_WEBHOOK.Contains('?')) { '&' } else { '?' }
+    $sent = Invoke-RestMethod ($env:DISCORD_WEBHOOK + $join + 'wait=true') -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UserAgent 'XYZ-Resolve'
+    Write-Host "Ankündigung verschickt, Nachricht $($sent.id)"
+    exit 0
+}
 
 $headers = @{ 'User-Agent' = 'XYZ-Resolve'; Accept = 'application/vnd.github+json' }
 if ($env:GH_TOKEN) { $headers.Authorization = "Bearer $env:GH_TOKEN" }
