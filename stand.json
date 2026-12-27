@@ -47,8 +47,16 @@
   "v3.1.0/": 1,
   "v3.1.0/Update-3.1.0.bin": 2,
   "v3.1.0/Update-Test-3.1.0.exe": 6,
-  "v3.1.0/update.txt": 9,
-  "v3.1.0/XYZ.Resolve.Test.exe": 5,
+  "v3.1.0/update.txt": 29,
+  "v3.1.0/XYZ.Resolve.Test.exe": 8,
   "v3.1.1/": 1,
-  "v3.1.2/": 1
+  "v3.1.1/Update-3.1.1.bin": 1,
+  "v3.1.1/Update-Test-3.1.1.exe": 2,
+  "v3.1.1/update.txt": 6,
+  "v3.1.1/XYZ.Resolve.Test.exe": 1,
+  "v3.1.2/": 1,
+  "v3.1.2/Update-3.1.2.bin": 2,
+  "v3.1.2/Update-Test-3.1.2.exe": 1,
+  "v3.1.2/update.txt": 5,
+  "v3.1.2/XYZ.Resolve.Test.exe": 1
 }
