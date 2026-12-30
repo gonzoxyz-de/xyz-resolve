@@ -12,12 +12,12 @@ if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch' -and (Test-Path 'nachricht.md
     $ping = @(if ($text.Contains('@everyone')) { 'everyone' })
     $body = @{ content = $text; allowed_mentions = @{ parse = $ping } } | ConvertTo-Json -Depth 4
     $join = if ($env:DISCORD_WEBHOOK.Contains('?')) { '&' } else { '?' }
-    $sent = Invoke-RestMethod ($env:DISCORD_WEBHOOK + $join + 'wait=true') -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UserAgent 'XYZ-Resolve'
+    $sent = Invoke-RestMethod ($env:DISCORD_WEBHOOK + $join + 'wait=true') -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UserAgent 'XYZ-Studio'
     Write-Host "Ankündigung verschickt, Nachricht $($sent.id)"
     exit 0
 }
 
-$headers = @{ 'User-Agent' = 'XYZ-Resolve'; Accept = 'application/vnd.github+json' }
+$headers = @{ 'User-Agent' = 'XYZ-Studio'; Accept = 'application/vnd.github+json' }
 if ($env:GH_TOKEN) { $headers.Authorization = "Bearer $env:GH_TOKEN" }
 $now = @{}; $published = @()
 for ($page = 1; ; $page++) {
@@ -46,11 +46,11 @@ $lines = @(); $mention = @()
 $news = $published | Where-Object { -not $before.ContainsKey("$($_.tag_name)/") } | Sort-Object published_at | Select-Object -Last 1
 if ($news) {
     # Eine neue Version bekommt eine eigene Nachricht mit @everyone. Die Downloads folgen beim nächsten Lauf.
-    $title = if ($news.name) { $news.name } else { "XYZ Resolve $($news.tag_name)" }
+    $title = if ($news.name) { $news.name } else { "XYZ Studio $($news.tag_name)" }
     $notes = (("$($news.body)" -replace "`r", '') -split "`n" | Where-Object { $_ -notmatch '^Zum Ausprobieren' }) -join "`n"
     $notes = $notes.Trim() -replace '@', ''
     if ($notes.Length -gt 1200) { $notes = $notes.Substring(0, 1200) + ' ...' }
-    $file = $news.assets | Where-Object name -eq 'XYZ.Resolve.Test.exe' | Select-Object -First 1
+    $file = $news.assets | Where-Object name -in 'XYZ.Studio.Test.exe', 'XYZ.Resolve.Test.exe' | Select-Object -First 1
     $link = if ($file) { "## [Testversion herunterladen](<$($file.browser_download_url)>)" } else { "## [Zum Download](<$($news.html_url)>)" }
     $lines = @("# $title ist da", '', $notes, '', $link, '-# Zum Testen brauchst du einen Key. Ab Version 2.5.0 kommt das Update von selbst.', '', '@everyone')
     $mention = @('everyone')
@@ -58,15 +58,15 @@ if ($news) {
     foreach ($release in $published) { $old["$($release.tag_name)/"] = 1 }
     $now = $old
 } elseif ($first) {
-    $lines += "Die Download-Meldungen für XYZ Resolve sind eingerichtet. Bisher: $total Downloads."
+    $lines += "Die Download-Meldungen für XYZ Studio sind eingerichtet. Bisher: $total Downloads."
 } else {
-    if ($downloads) { $lines += "XYZ Resolve wurde $(if ($downloads -eq 1) { 'einmal' } else { "$downloads-mal" }) heruntergeladen. Insgesamt: $total" }
+    if ($downloads) { $lines += "XYZ Studio wurde $(if ($downloads -eq 1) { 'einmal' } else { "$downloads-mal" }) heruntergeladen. Insgesamt: $total" }
     foreach ($tag in $updates.Keys | Sort-Object) { $lines += "Update ${tag}: $(if ($updates[$tag] -eq 1) { '1 PC hat' } else { "$($updates[$tag]) PCs haben" }) es geladen." }
 }
 if ($lines) {
     $body = @{ content = $lines -join "`n"; allowed_mentions = @{ parse = $mention } } | ConvertTo-Json -Depth 4
     # Schlägt das fehl, bleibt der alte Stand stehen und die Meldung kommt beim nächsten Mal.
-    Invoke-RestMethod $env:DISCORD_WEBHOOK -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UserAgent 'XYZ-Resolve' | Out-Null
+    Invoke-RestMethod $env:DISCORD_WEBHOOK -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UserAgent 'XYZ-Studio' | Out-Null
 }
 $sorted = [ordered]@{}
 foreach ($key in $now.Keys | Sort-Object) { $sorted[$key] = $now[$key] }
